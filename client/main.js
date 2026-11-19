@@ -1,25 +1,36 @@
 import { DiscordSDK } from '@discord/embedded-app-sdk';
 import './style.css';
-import rocketLogo from '/rocket.png';
+import cover from './assets/cover.png';
 
 const clientId = import.meta.env.VITE_DISCORD_CLIENT_ID;
-const discordSdk = new DiscordSDK(clientId);
 
-function render(message) {
-  document.querySelector('#app').innerHTML = `
-    <div>
-      <img src="${rocketLogo}" class="logo" alt="Discord" />
-      <h1>Hello, World!</h1>
-      <p>${message}</p>
-    </div>
-  `;
+// Discord adds frame_id to the URL when it loads the Activity.
+// In a normal browser tab it's missing, so we skip Discord sign-in there.
+const inDiscord = new URLSearchParams(window.location.search).has('frame_id');
+
+function renderCover() {
+  const card = document.createElement('div');
+  card.className = 'title-card';
+
+  const img = document.createElement('img');
+  img.src = cover;
+  img.alt = 'Secret Hitler';
+  img.className = 'cover';
+
+  const btn = document.createElement('button');
+  btn.className = 'start-btn';
+  btn.textContent = 'Connecting…';
+  btn.disabled = true;
+
+  card.append(img, btn);
+  document.querySelector('#app').replaceChildren(card);
+  return btn;
 }
 
 async function setupDiscordSdk() {
-  // Wait until Discord is ready to talk to the Activity
+  const discordSdk = new DiscordSDK(clientId);
   await discordSdk.ready();
 
-  // 1. Ask the user to authorize the app (this is the prompt in Step 7)
   const { code } = await discordSdk.commands.authorize({
     client_id: clientId,
     response_type: 'code',
@@ -28,7 +39,6 @@ async function setupDiscordSdk() {
     scope: ['identify', 'guilds'],
   });
 
-  // 2. Our server swaps the code for an access token (server/server.js)
   const response = await fetch('/api/token', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -36,17 +46,33 @@ async function setupDiscordSdk() {
   });
   const { access_token } = await response.json();
 
-  // 3. Sign in to the Discord client with that token
   const auth = await discordSdk.commands.authenticate({ access_token });
   if (!auth) throw new Error('Authenticate command failed');
-  return auth;
+
+  // Keep what the next step (socket + lobby) will need.
+  return { auth, accessToken: access_token, roomId: discordSdk.instanceId };
 }
 
-render('Connecting to Discord…');
+const startBtn = renderCover();
+let session = null;
 
-setupDiscordSdk()
-  .then((auth) => render(`Signed in as ${auth.user.username}`))
-  .catch((err) => {
-    console.error(err);
-    render(`Sign-in failed: ${err.message}. Check that .env matches your dev app.`);
-  });
+startBtn.addEventListener('click', () => {
+  // Next step: open the socket, join the room, show the lobby.
+  console.log('Start clicked', session);
+});
+
+function ready() {
+  startBtn.textContent = 'Start';
+  startBtn.disabled = false;
+}
+
+if (inDiscord) {
+  setupDiscordSdk()
+      .then((s) => { session = s; ready(); })
+      .catch((err) => {
+        console.error(err);
+        startBtn.textContent = 'Sign-in failed';
+      });
+} else {
+  ready(); // plain browser tab (local testing only)
+}
