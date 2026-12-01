@@ -8,7 +8,9 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
+
+BotMove = Tuple[str, Dict[str, Any]]
 
 
 class GameError(Exception):
@@ -41,6 +43,11 @@ class GameEngine(ABC):
     @abstractmethod
     def view_for(self, player_id: Optional[str]) -> Dict[str, Any]:
         """Return the game state visible to ``player_id`` (None = spectator)."""
+
+    def bot_action(self, player_id: str) -> Optional[BotMove]:
+        """Return the ``(action, payload)`` a computer player would make now, or None
+        if ``player_id`` has nothing to do. Games without bot support keep the default."""
+        return None
 
     @property
     @abstractmethod

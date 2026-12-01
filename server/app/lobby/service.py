@@ -10,6 +10,7 @@ from typing import Any, Dict, List, Optional
 
 from ..game_core import GameEngine, GameError, PlayerInfo, create_game, get_game_class
 from ..login import User
+from ..login.models import portrait_for
 
 ROOM_CODE_ALPHABET = "".join(c for c in string.ascii_uppercase + string.digits if c not in "O0I1")
 ROOM_CODE_LENGTH = 5
@@ -36,6 +37,25 @@ class Room:
     members: List[User] = field(default_factory=list)  # in join order = seat order
     game: Optional[GameEngine] = None
     created_at: float = field(default_factory=time.time)
+    bot_counter: int = 0
+
+    @property
+    def humans(self) -> List[User]:
+        return [u for u in self.members if not u.is_bot]
+
+    @property
+    def bots(self) -> List[User]:
+        return [u for u in self.members if u.is_bot]
+
+    def new_bot(self) -> User:
+        taken = {u.name for u in self.members}
+        while True:
+            self.bot_counter += 1
+            name = f"Bot {self.bot_counter}"
+            if name not in taken:
+                break
+        bot_id = f"bot:{self.id}:{self.bot_counter}"
+        return User(id=bot_id, name=name, avatar=portrait_for(bot_id), is_bot=True)
 
     @property
     def status(self) -> RoomStatus:
@@ -59,6 +79,7 @@ class Room:
             "gameType": self.game_type,
             "status": self.status.value,
             "playerCount": len(self.members),
+            "botCount": len(self.bots),
             "minPlayers": cls.min_players,
             "maxPlayers": self.max_players,
         }
@@ -138,7 +159,9 @@ class LobbyService:
         # While a game runs, anyone may join: game players get their seat back,
         # everyone else spectates.
         if room.status is RoomStatus.WAITING and len(room.members) >= room.max_players:
-            raise LobbyError("The room is full")
+            if not room.bots:
+                raise LobbyError("The room is full")
+            room.members.remove(room.bots[-1])  # a real player takes a bot's seat
         self.leave_room(user)
         room.members.append(user)
         self.user_room[user.id] = room.id
@@ -151,11 +174,30 @@ class LobbyService:
             return None
         room.members = [u for u in room.members if u.id != user.id]
         self.user_room.pop(user.id, None)
-        if not room.members:
+        if not room.humans:  # bots never keep a room alive on their own
             del self.rooms[room.id]
             return None
         if room.host_id == user.id:
-            room.host_id = room.members[0].id
+            room.host_id = room.humans[0].id
+        return room
+
+    def add_bot(self, user: User) -> Room:
+        room = self._host_room(user)
+        if room.status is not RoomStatus.WAITING:
+            raise LobbyError("Bots can only be added before the game starts")
+        if len(room.members) >= room.max_players:
+            raise LobbyError("The room is full")
+        room.members.append(room.new_bot())
+        return room
+
+    def remove_bot(self, user: User, bot_id: str) -> Room:
+        room = self._host_room(user)
+        if room.status is not RoomStatus.WAITING:
+            raise LobbyError("Bots can only be removed before the game starts")
+        bot = room.member(bot_id)
+        if bot is None or not bot.is_bot:
+            raise LobbyError("Bot not found")
+        room.members.remove(bot)
         return room
 
     def start_game(self, user: User) -> Room:
@@ -164,6 +206,9 @@ class LobbyService:
             raise LobbyError("Only the host can start the game")
         if room.status is RoomStatus.PLAYING:
             raise LobbyError("The game is already in progress")
+        # Empty seats (up to the room's player count) are filled with bots.
+        while len(room.members) < room.max_players:
+            room.members.append(room.new_bot())
         players = [PlayerInfo(id=u.id, name=u.name, avatar=u.avatar) for u in room.members]
         try:
             room.game = create_game(room.game_type, players, seed=self._seed)
@@ -179,10 +224,12 @@ class LobbyService:
         if room.status is RoomStatus.PLAYING:
             raise LobbyError("The game is not over yet")
         room.game = None
-        # Spectators who joined mid-game may push the room over its limit.
-        for extra in room.members[room.max_players :]:
+        # Spectators who joined mid-game may push the room over its limit:
+        # drop bots first, then the latest arrivals.
+        while len(room.members) > room.max_players:
+            extra = room.bots[-1] if room.bots else room.members[-1]
+            room.members.remove(extra)
             self.user_room.pop(extra.id, None)
-        room.members = room.members[: room.max_players]
         return room
 
     def game_action(self, user: User, action: str, payload: Dict[str, Any]) -> Room:
@@ -190,6 +237,12 @@ class LobbyService:
         if room.game is None:
             raise LobbyError("The game has not started yet")
         room.game.handle_action(user.id, action, payload)  # may raise GameError
+        return room
+
+    def _host_room(self, user: User) -> Room:
+        room = self._room_for(user)
+        if room.host_id != user.id:
+            raise LobbyError("Only the host can do this")
         return room
 
     def _room_for(self, user: User) -> Room:

@@ -47,9 +47,11 @@ cd client && npm run dev
 
 Open http://localhost:5173 in a browser. When `ALLOW_DEV_LOGIN=true`, you log in with a nickname.
 
-### Testing alone: fill the room with bots
+### Bots
 
-After creating a room, use the room code to add bots (they make random legal moves; you still click "Start game" yourself):
+Bots run on the server. In the waiting room the host can click **+ Add bot** (or **Remove** on a bot), and when the host clicks **Start game** every empty seat up to the room's max players is filled with a bot automatically — e.g. a 6-player room with 3 people starts with 3 bots. A real player who joins a full room takes a bot's seat. Bot think time is set by `BOT_DELAY_SECONDS` (default 1.2).
+
+The old external bot script still works for testing over real WebSocket connections:
 
 ```bash
 cd server && .venv/bin/python -m scripts.bots ROOMCODE --count 6

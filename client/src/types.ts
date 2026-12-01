@@ -5,6 +5,7 @@ export interface User {
   name: string;
   avatar: string;
   is_dev: boolean;
+  is_bot: boolean;
 }
 
 export type RoomStatus = 'waiting' | 'playing' | 'finished';
@@ -16,6 +17,7 @@ export interface RoomSummary {
   gameType: string;
   status: RoomStatus;
   playerCount: number;
+  botCount: number;
   minPlayers: number;
   maxPlayers: number;
 }
@@ -114,4 +116,6 @@ export type ClientMessage =
   | { type: 'lobby.leave' }
   | { type: 'room.start' }
   | { type: 'room.reset' }
+  | { type: 'room.addBot' }
+  | { type: 'room.removeBot'; data: { botId: string } }
   | { type: 'game.action'; data: { action: string; payload: Record<string, unknown> } };

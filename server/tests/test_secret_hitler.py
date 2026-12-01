@@ -298,3 +298,43 @@ def test_random_games_always_terminate():
             for p in game.players:
                 game.view_for(p.id)
         assert game.is_over, f"seed {seed} did not finish"
+
+
+@pytest.mark.parametrize("n", range(5, 11))
+def test_bots_play_full_games(n):
+    """Games played only by bots always reach game over using legal moves."""
+    for seed in range(40):
+        players = [PlayerInfo(id=f"u{i}", name=f"P{i}", avatar="p1") for i in range(n)]
+        game = SecretHitlerGame(players, seed=seed)
+        for _ in range(3000):
+            if game.is_over:
+                break
+            moves = [(p.id, m) for p in game.players if (m := game.bot_action(p.id))]
+            assert moves, f"nobody can act in phase {game.phase}"
+            if game.phase is not Phase.ELECTION:
+                assert len(moves) == 1
+            for pid, (action, payload) in moves:
+                game.handle_action(pid, action, payload)
+        assert game.is_over, f"n={n} seed={seed} did not finish"
+        assert all(game.bot_action(p.id) is None for p in game.players)
+
+
+def test_bot_only_acts_on_its_turn():
+    game = make_game(5)
+    pres = game.president.id
+    assert game.bot_action(pres)[0] == "nominate"
+    assert all(game.bot_action(p.id) is None for p in game.players if p.id != pres)
+
+
+@pytest.mark.parametrize("n", [5, 7, 10])
+def test_bot_games_are_roughly_balanced(n):
+    """Neither side should win almost every bot-only game."""
+    liberal_wins = 0
+    for seed in range(150):
+        players = [PlayerInfo(id=f"u{i}", name=f"P{i}", avatar="p1") for i in range(n)]
+        game = SecretHitlerGame(players, seed=seed)
+        while not game.is_over:
+            for pid, (action, payload) in [(p.id, m) for p in game.players if (m := game.bot_action(p.id))]:
+                game.handle_action(pid, action, payload)
+        liberal_wins += game.winner.value == "liberal"
+    assert 0.3 <= liberal_wins / 150 <= 0.75, liberal_wins

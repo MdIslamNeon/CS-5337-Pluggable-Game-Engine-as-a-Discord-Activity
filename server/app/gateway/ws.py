@@ -8,7 +8,9 @@ Client -> server
     lobby.create    {name?, maxPlayers?, gameType?}
     lobby.join      {roomId}
     lobby.leave
-    room.start
+    room.start                      (host; empty seats are filled with bots)
+    room.addBot                     (host, waiting room)
+    room.removeBot  {botId}         (host, waiting room)
     room.reset                      (host, after game over: back to waiting room)
     game.action     {action, payload}
 
@@ -71,11 +73,13 @@ Handler = Callable[[User, Dict[str, Any]], Awaitable[None]]
 
 
 class GatewayHub:
-    def __init__(self, lobby: LobbyService, grace_seconds: float) -> None:
+    def __init__(self, lobby: LobbyService, grace_seconds: float, bot_delay: float = 1.2) -> None:
         self.lobby = lobby
         self.conns = ConnectionManager()
         self.grace_seconds = grace_seconds
+        self.bot_delay = bot_delay
         self._pending_leave: Dict[str, asyncio.Task] = {}
+        self._bot_tasks: Dict[str, asyncio.Task] = {}
         self._handlers: Dict[str, Handler] = {
             "ping": self._on_ping,
             "lobby.list": self._on_list,
@@ -84,6 +88,8 @@ class GatewayHub:
             "lobby.leave": self._on_leave,
             "room.start": self._on_start,
             "room.reset": self._on_reset,
+            "room.addBot": self._on_add_bot,
+            "room.removeBot": self._on_remove_bot,
             "game.action": self._on_game_action,
         }
 
@@ -173,7 +179,7 @@ class GatewayHub:
             return {"type": "room.state", "data": {"room": None, "game": None}}
         detail = room.detail()
         for m in detail["members"]:
-            m["online"] = self.conns.is_online(m["id"])
+            m["online"] = m["is_bot"] or self.conns.is_online(m["id"])
         game = room.game.view_for(user_id) if room.game else None
         return {"type": "room.state", "data": {"room": detail, "game": game}}
 
@@ -225,10 +231,18 @@ class GatewayHub:
         await self.broadcast_lobby()
 
     async def _on_start(self, user: User, data: Dict[str, Any]) -> None:
-        await self._after_room_change(self.lobby.start_game(user))
+        room = self.lobby.start_game(user)
+        await self._after_room_change(room)
+        self._wake_bots(room)
 
     async def _on_reset(self, user: User, data: Dict[str, Any]) -> None:
         await self._after_room_change(self.lobby.back_to_room(user))
+
+    async def _on_add_bot(self, user: User, data: Dict[str, Any]) -> None:
+        await self._after_room_change(self.lobby.add_bot(user))
+
+    async def _on_remove_bot(self, user: User, data: Dict[str, Any]) -> None:
+        await self._after_room_change(self.lobby.remove_bot(user, str(data.get("botId") or "")))
 
     async def _on_game_action(self, user: User, data: Dict[str, Any]) -> None:
         payload = data.get("payload") or {}
@@ -238,3 +252,41 @@ class GatewayHub:
         await self.broadcast_room(room)
         if room.game and room.game.is_over:
             await self.broadcast_lobby()
+        self._wake_bots(room)
+
+    # ------------------------------------------------------------ bots
+    def _wake_bots(self, room: Room) -> None:
+        """Make sure the room's bots get to act (one driver task per room)."""
+        if not room.bots or room.game is None or room.game.is_over:
+            return
+        task = self._bot_tasks.get(room.id)
+        if task is None or task.done():
+            self._bot_tasks[room.id] = asyncio.create_task(self._drive_bots(room))
+
+    async def _drive_bots(self, room: Room) -> None:
+        """Let bots play until it is a human's turn or the game ends."""
+        try:
+            while True:
+                await asyncio.sleep(self.bot_delay)
+                game = room.game  # re-read: the host may have started a new game meanwhile
+                if self.lobby.rooms.get(room.id) is not room or game is None or game.is_over:
+                    return
+                # Collect first, then apply: several bots may act at once (e.g. voting).
+                moves = [(b.id, m) for b in room.bots if (m := game.bot_action(b.id))]
+                acted = False
+                for bot_id, (action, payload) in moves:
+                    try:
+                        game.handle_action(bot_id, action, payload)
+                        acted = True
+                    except GameError as e:  # state moved on since the move was chosen
+                        log.debug("bot %s move %s rejected: %s", bot_id, action, e)
+                if not acted:
+                    return
+                await self.broadcast_room(room)
+                if game.is_over:
+                    await self.broadcast_lobby()
+        except Exception:
+            log.exception("bot driver for room %s crashed", room.id)
+        finally:
+            if self._bot_tasks.get(room.id) is asyncio.current_task():
+                del self._bot_tasks[room.id]

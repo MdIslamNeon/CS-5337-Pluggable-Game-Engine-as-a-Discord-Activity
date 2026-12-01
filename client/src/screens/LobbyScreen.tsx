@@ -85,7 +85,7 @@ export default function LobbyScreen() {
                   </div>
                 </div>
                 <button
-                  disabled={r.status === 'waiting' && r.playerCount >= r.maxPlayers}
+                  disabled={r.status === 'waiting' && r.playerCount - r.botCount >= r.maxPlayers}
                   onClick={() => send({ type: 'lobby.join', data: { roomId: r.id } })}
                 >
                   {r.status === 'waiting' ? 'Join' : 'Watch'}

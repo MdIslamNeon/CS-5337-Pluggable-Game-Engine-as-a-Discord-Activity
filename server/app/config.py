@@ -25,6 +25,7 @@ class Settings:
     port: int = field(default_factory=lambda: int(os.getenv("PORT", "3001")))
     session_ttl_seconds: int = 60 * 60 * 24
     disconnect_grace_seconds: float = 30.0
+    bot_delay_seconds: float = field(default_factory=lambda: float(os.getenv("BOT_DELAY_SECONDS", "1.2")))
     client_dist: Path = ROOT_DIR / "client" / "dist"
     cors_origins: List[str] = field(default_factory=lambda: ["http://localhost:5173"])
 

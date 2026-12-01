@@ -10,7 +10,7 @@ import random
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional
 
-from ..base import GameEngine, GameError, PlayerInfo
+from ..base import BotMove, GameEngine, GameError, PlayerInfo
 from .constants import (
     ELECTION_TRACKER_LIMIT,
     FASCIST_POLICIES_TO_WIN,
@@ -61,6 +61,7 @@ class SecretHitlerGame(GameEngine):
     def __init__(self, players: List[PlayerInfo], seed: Optional[int] = None) -> None:
         super().__init__(players, seed)
         self.rng = random.Random(seed)
+        self.bot_rng = random.Random(None if seed is None else seed + 1)
         n = len(players)
         liberals, fascists = ROLE_DISTRIBUTION[n]
         roles = [Role.LIBERAL] * liberals + [Role.FASCIST] * fascists + [Role.HITLER]
@@ -101,6 +102,11 @@ class SecretHitlerGame(GameEngine):
         self.winner: Optional[Party] = None
         self.win_reason: Optional[str] = None
         self.log: List[Dict[str, Any]] = []
+        # Enacted governments: {presidentId, chancellorId, passed, policy}. ``passed``
+        # (the 2 cards the President handed over) is private to that government;
+        # only the bot strategy reads it, and only for its own governments.
+        self.governments: List[Dict[str, Any]] = []
+        self._passed: List[Policy] = []
 
         self._log("start", f"Game started with {n} players, using the {self.track}-player Fascist board.")
         self._log("president", f"{self.president.name} is the presidential candidate.")
@@ -320,6 +326,7 @@ class SecretHitlerGame(GameEngine):
         if self.phase is Phase.PRESIDENT_DISCARD:
             self._require_president(actor.id)
             self.discard_pile.append(self.hand.pop(self._discard_index(payload)))
+            self._passed = list(self.hand)
             self.phase = Phase.CHANCELLOR_DISCARD
             self._log("legislate", f"President {actor.name} discarded a policy and passed two to the Chancellor.")
             return
@@ -327,6 +334,9 @@ class SecretHitlerGame(GameEngine):
             raise GameError("Only the Chancellor can do that")
         self.discard_pile.append(self.hand.pop(self._discard_index(payload)))
         enacted = self.hand.pop()
+        self.governments.append(
+            {"presidentId": self.president.id, "chancellorId": actor.id, "passed": self._passed, "policy": enacted}
+        )
         self._enact_from_government(enacted)
 
     def _act_propose_veto(self, actor: PlayerState, payload: Dict[str, Any]) -> None:
@@ -400,6 +410,130 @@ class SecretHitlerGame(GameEngine):
             raise GameError("The current power is not a policy peek")
         self._log("peek", f"President {actor.name} looked at the top 3 policies.")
         self._start_next_round()
+
+    # ------------------------------------------------------------------ bots
+    def _suspicion(self, me: PlayerState) -> Dict[str, float]:
+        """How fascist ``me`` thinks each player is (higher = more suspicious).
+
+        Built only from what ``me`` legitimately knows: public policy history,
+        its own legislative sessions and its own investigation results.
+        """
+        score = {p.id: 0.0 for p in self.players}
+        for gov in self.governments:
+            pres, chanc, policy, passed = gov["presidentId"], gov["chancellorId"], gov["policy"], gov["passed"]
+            delta = 1.0 if policy is Policy.FASCIST else -0.6
+            score[pres] += delta
+            score[chanc] += delta
+            if me.id == pres and policy is Policy.FASCIST and Policy.LIBERAL in passed:
+                score[chanc] += 10  # I handed over a Liberal and they still enacted Fascist
+            if me.id == chanc:
+                if Policy.LIBERAL in passed:
+                    score[pres] -= 0.5
+                else:
+                    score[pres] += 0.7  # only Fascists handed to me: a lie, or a bad draw
+        for result in self.investigations.get(me.id, []):
+            score[result["targetId"]] += 10 if result["party"] == Party.FASCIST.value else -10
+        score[me.id] = -100.0
+        return score
+
+    def bot_action(self, player_id: str) -> Optional[BotMove]:
+        """Computer player. Each bot only uses what its own player is allowed to know.
+
+        Liberals track suspicion and refuse risky governments once Hitler can win
+        by election. Fascists protect each other; Hitler plays like a Liberal to
+        earn trust.
+        """
+        me = self._by_id.get(player_id)
+        if me is None or not me.alive or self.is_over:
+            return None
+        rng = self.bot_rng
+        fascist = me.role.party is Party.FASCIST
+        hitler_bot = me.role is Role.HITLER
+        known = {i: r for i, r in self._known_roles(me).items() if self._by_id[i].alive}
+        teammates = list(known)
+        hitler = [i for i, r in known.items() if r == Role.HITLER.value]
+        susp = self._suspicion(me)
+        noise = {i: rng.random() * 0.5 for i in susp}
+        is_pres = me.id == self.president.id
+        others = [p.id for p in self.alive_players if p.id != me.id]
+        danger = self.fascist_policies >= HITLER_ZONE
+        last_chance = self.election_tracker >= ELECTION_TRACKER_LIMIT - 1
+
+        def most_trusted(ids: List[str]) -> str:
+            return min(ids, key=lambda i: susp[i] + noise[i])
+
+        def most_suspicious(ids: List[str]) -> str:
+            return max(ids, key=lambda i: susp[i] + noise[i])
+
+        def keep_liberal() -> bool:
+            """Whether this bot wants a Liberal policy enacted right now."""
+            if not fascist:
+                return True
+            if hitler_bot:  # look trustworthy, but help out once close to winning
+                return self.fascist_policies < 4 and rng.random() < 0.75
+            return self.fascist_policies < 2 and rng.random() < 0.25  # occasional cover
+
+        def discard_index() -> int:
+            bad = Policy.FASCIST if keep_liberal() else Policy.LIBERAL
+            return self.hand.index(bad) if bad in self.hand else 0
+
+        if self.phase is Phase.NOMINATION and is_pres:
+            eligible = self.eligible_chancellor_ids()
+            if fascist and not hitler_bot:
+                prefer = hitler if danger and hitler else teammates
+                choices = [i for i in eligible if i in prefer]
+                if choices and (danger or rng.random() < 0.6):
+                    return "nominate", {"targetId": rng.choice(choices)}
+            return "nominate", {"targetId": most_trusted(eligible)}
+
+        if self.phase is Phase.ELECTION and me.id not in self.votes:
+            pres, nominee = self.president.id, self.nominee_id or ""
+            if fascist and not hitler_bot:
+                if {pres, nominee} & (set(known) | {me.id}):
+                    return "vote", {"ja": True}
+                # Unknown players are Liberals: vote like one to blend in.
+            if me.id in (pres, nominee):
+                return "vote", {"ja": True}
+            if danger and susp[nominee] > -1 and not (last_chance and susp[nominee] <= 0):
+                return "vote", {"ja": False}  # an unproven Chancellor might be Hitler
+            limit = 2.5 if last_chance else 1.0
+            return "vote", {"ja": susp[pres] + susp[nominee] + noise[nominee] < limit}
+
+        if self.phase is Phase.PRESIDENT_DISCARD and is_pres and self.hand:
+            return "discard", {"index": discard_index()}
+
+        if self.phase is Phase.CHANCELLOR_DISCARD and me.id == self.chancellor_id and self.hand:
+            index = discard_index()
+            hopeless = all(c is self.hand[index] for c in self.hand)  # nothing I want to enact
+            if self.veto_unlocked and not self.veto_rejected and hopeless:
+                return "propose_veto", {}
+            return "discard", {"index": index}
+
+        if self.phase is Phase.VETO_RESPONSE and is_pres:
+            # Liberals trust a veto unless it would trigger chaos.
+            accept = (not fascist or hitler_bot) and not last_chance
+            return "veto_response", {"accept": accept}
+
+        if self.phase is Phase.EXECUTIVE_ACTION and is_pres:
+            power = self.pending_power
+            if power is Power.PEEK:
+                return "end_peek", {}
+            if power is Power.INVESTIGATE:
+                targets = [i for i in others if i not in self.investigated_ids] or others
+                if fascist:
+                    return "use_power", {"targetId": rng.choice(targets)}
+                # Investigate whoever is least resolved: not proven either way.
+                return "use_power", {"targetId": min(targets, key=lambda i: abs(susp[i]) + noise[i])}
+            if power is Power.SPECIAL_ELECTION:
+                if fascist and not hitler_bot and teammates:
+                    return "use_power", {"targetId": rng.choice(teammates)}
+                return "use_power", {"targetId": most_trusted(others)}
+            if power is Power.EXECUTE:
+                if fascist:
+                    targets = [i for i in others if i not in known] or others
+                    return "use_power", {"targetId": most_trusted(targets) if not hitler_bot else rng.choice(targets)}
+                return "use_power", {"targetId": most_suspicious(others)}
+        return None
 
     # ------------------------------------------------------------------ views
     def _known_roles(self, viewer: PlayerState) -> Dict[str, str]:

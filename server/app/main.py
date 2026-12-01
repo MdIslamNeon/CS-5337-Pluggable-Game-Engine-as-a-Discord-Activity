@@ -22,7 +22,7 @@ def create_app(settings: Optional[Settings] = None, login: Optional[LoginService
     settings = settings or default_settings
     login = login or LoginService(settings)
     lobby = LobbyService()
-    hub = GatewayHub(lobby, settings.disconnect_grace_seconds)
+    hub = GatewayHub(lobby, settings.disconnect_grace_seconds, settings.bot_delay_seconds)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):

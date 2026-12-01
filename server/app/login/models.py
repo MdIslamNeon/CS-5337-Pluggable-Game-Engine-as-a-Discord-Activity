@@ -13,6 +13,7 @@ class User:
     name: str
     avatar: str  # portrait key, e.g. "p3"
     is_dev: bool = False
+    is_bot: bool = False
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)
