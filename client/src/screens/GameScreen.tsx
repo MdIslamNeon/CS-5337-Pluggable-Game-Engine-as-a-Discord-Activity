@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { img, partyCard, roleCard, victory } from '../assets';
+import { img, partyCard, roleCard } from '../assets';
 import ActionPanel from '../components/ActionPanel';
-import Boards from '../components/Boards';
+import Boards, { BoardInfo } from '../components/Boards';
 import PlayerSeats from '../components/PlayerSeats';
 import { useApp } from '../store';
 import type { GameView } from '../types';
@@ -24,7 +24,7 @@ function selectableIds(game: GameView): Set<string> {
 }
 
 export default function GameScreen() {
-  const { room, game, send, user } = useApp();
+  const { room, game, send } = useApp();
   const [selected, setSelected] = useState<string | null>(null);
   const [showRole, setShowRole] = useState(false);
 
@@ -33,7 +33,6 @@ export default function GameScreen() {
 
   if (!room || !game) return null;
   const me = game.me;
-  const isHost = room.hostId === user.id;
 
   return (
     <div className="page game">
@@ -55,13 +54,17 @@ export default function GameScreen() {
 
       <div className="game-grid">
         <div className="game-main">
-          <Boards game={game} />
-          <PlayerSeats game={game} room={room} selectable={selectable} selected={selected} onSelect={setSelected} />
-          {game.phase === 'game_over' ? (
-            <GameOver game={game} isHost={isHost} onReset={() => send({ type: 'room.reset' })} />
-          ) : (
+          <PlayerSeats
+            game={game}
+            room={room}
+            selectable={selectable}
+            selected={selected}
+            onSelect={setSelected}
+            info={<BoardInfo game={game} />}
+          >
+            <Boards game={game} />
             <ActionPanel game={game} selected={selected} clearSelected={() => setSelected(null)} />
-          )}
+          </PlayerSeats>
         </div>
 
         <aside className="game-side">
@@ -112,25 +115,6 @@ function KnownTeam({ game }: { game: GameView }) {
         </li>
       ))}
     </ul>
-  );
-}
-
-function GameOver({ game, isHost, onReset }: { game: GameView; isHost: boolean; onReset: () => void }) {
-  const art = victory[game.winner ?? 'liberal'];
-  return (
-    <section className={`panel game-over ${game.winner}`}>
-      <img src={art.header} alt={game.winner === 'liberal' ? 'Liberals win' : 'Fascists win'} />
-      <p className="win-reason">{game.winReason}</p>
-      <ul className="reveal">
-        {game.players.map((p) => (
-          <li key={p.id} className={p.role === 'liberal' ? 'lib' : 'fas'}>
-            {p.name}：{ROLE_TEXT[p.role!]}
-          </li>
-        ))}
-      </ul>
-      <img src={art.footer} alt="" />
-      {isHost ? <button onClick={onReset}>Back to room, play again</button> : <p className="muted">Waiting for the host to return to the room…</p>}
-    </section>
   );
 }
 

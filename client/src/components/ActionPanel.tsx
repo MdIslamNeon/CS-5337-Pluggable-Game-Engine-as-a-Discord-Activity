@@ -1,7 +1,10 @@
-import { img, policyCard } from '../assets';
+import { useState, type ReactNode } from 'react';
+import { img, policyCard, victory } from '../assets';
 import { useApp } from '../store';
 import type { GameView, Policy } from '../types';
 import { POWER_TEXT } from './Boards';
+
+const ROLE_TEXT = { liberal: 'Liberal', fascist: 'Fascist', hitler: 'Hitler' } as const;
 
 interface Props {
   game: GameView;
@@ -9,6 +12,11 @@ interface Props {
   clearSelected: () => void;
 }
 
+/**
+ * Everything the local player has to do is rendered on top of the boards in the
+ * middle of the table. When it is someone else's turn only a small status pill
+ * is shown; once you act the phase changes and the overlay disappears.
+ */
 export default function ActionPanel({ game, selected, clearSelected }: Props) {
   const { act } = useApp();
   const me = game.me;
@@ -23,58 +31,37 @@ export default function ActionPanel({ game, selected, clearSelected }: Props) {
     clearSelected();
   };
 
-  if (!me) return <Panel title="Spectating">You are spectating and can only see public information.</Panel>;
-  if (!me.alive) return <Panel title="You have been executed">Executed players cannot vote, hold office, or reveal game information.</Panel>;
+  if (game.phase === 'game_over') return <GameOver game={game} />;
+  if (!me) return <Status>Spectating: you can only see public information.</Status>;
+  if (!me.alive) return <Status>You have been executed and can no longer act.</Status>;
 
   switch (game.phase) {
     case 'nomination':
-      if (!isPresident) return <Panel title="Nominate a Chancellor">Waiting for President {president} to nominate a Chancellor…</Panel>;
+      if (!isPresident) return <Status>Waiting for President {president} to nominate a Chancellor…</Status>;
       return (
-        <Panel title="You are the presidential candidate">
-          <p>Click a highlighted player to nominate them as Chancellor.</p>
-          {selected && (
-            <button onClick={() => confirm('nominate')}>Nominate {name(selected)} as Chancellor</button>
-          )}
-        </Panel>
+        <Overlay compact title="Nominate a Chancellor">
+          <p>Click a highlighted player at the table.</p>
+          {selected && <button onClick={() => confirm('nominate')}>Nominate {name(selected)}</button>}
+        </Overlay>
       );
 
     case 'election':
-      return (
-        <Panel title="Vote">
-          <p>
-            Do you support President <b>{president}</b> and Chancellor <b>{name(game.nomineeId)}</b> forming a government?
-          </p>
-          <div className="vote-cards">
-            {[true, false].map((ja) => (
-              <button
-                key={String(ja)}
-                className={`vote-card ${me.myVote === ja ? 'chosen' : ''}`}
-                onClick={() => act('vote', { ja })}
-              >
-                <img src={ja ? img.voteYes : img.voteNo} alt={ja ? 'Ja!' : 'Nein'} />
-              </button>
-            ))}
-          </div>
-          <p className="muted">
-            {me.myVote === null ? 'Please vote.' : `You voted ${me.myVote ? 'Ja' : 'Nein'}. You can change your vote until everyone has voted.`}
-          </p>
-        </Panel>
-      );
+      return <Vote game={game} president={president} nominee={name(game.nomineeId)} />;
 
     case 'president_discard':
-      if (!isPresident) return <Panel title="Legislative session">President {president} is looking at 3 policies…</Panel>;
+      if (!isPresident) return <Status>President {president} is looking at 3 policies…</Status>;
       return (
-        <Panel title="President: discard one policy">
-          <p>Click the policy to discard. The other two go to Chancellor {name(game.chancellorId)}.</p>
+        <Overlay title="President: discard one policy">
+          <p>The other two go to Chancellor {name(game.chancellorId)}.</p>
           <Hand cards={me.hand} onPick={(index) => act('discard', { index })} />
-        </Panel>
+        </Overlay>
       );
 
     case 'chancellor_discard':
-      if (!isChancellor) return <Panel title="Legislative session">Chancellor {name(game.chancellorId)} is choosing a policy…</Panel>;
+      if (!isChancellor) return <Status>Chancellor {name(game.chancellorId)} is choosing a policy…</Status>;
       return (
-        <Panel title="Chancellor: discard one policy">
-          <p>Click the policy to discard. The other one will be enacted.</p>
+        <Overlay title="Chancellor: discard one policy">
+          <p>The other one will be enacted.</p>
           <Hand cards={me.hand} onPick={(index) => act('discard', { index })} />
           {game.vetoUnlocked && !game.vetoRejected && (
             <button className="secondary" onClick={() => act('propose_veto')}>
@@ -82,49 +69,49 @@ export default function ActionPanel({ game, selected, clearSelected }: Props) {
             </button>
           )}
           {game.vetoRejected && <p className="muted">The President rejected the veto. You must enact a policy.</p>}
-        </Panel>
+        </Overlay>
       );
 
     case 'veto_response':
-      if (!isPresident) return <Panel title="Veto">The Chancellor proposed a veto. Waiting for President {president} to decide…</Panel>;
+      if (!isPresident) return <Status>The Chancellor proposed a veto. Waiting for President {president}…</Status>;
       return (
-        <Panel title="The Chancellor proposes a veto">
+        <Overlay title="The Chancellor proposes a veto">
           <p>If you agree, both policies are discarded and the election tracker moves up by 1.</p>
-          <div className="row">
+          <div className="row center">
             <button onClick={() => act('veto_response', { accept: true })}>Accept veto</button>
             <button className="secondary" onClick={() => act('veto_response', { accept: false })}>
               Reject
             </button>
           </div>
-        </Panel>
+        </Overlay>
       );
 
     case 'executive_action': {
       const power = game.pendingPower!;
-      if (!isPresident) return <Panel title={`Presidential power: ${POWER_TEXT[power]}`}>Waiting for President {president} to use their power…</Panel>;
+      if (!isPresident) return <Status>President {president} is using: {POWER_TEXT[power]}…</Status>;
       if (power === 'peek') {
         return (
-          <Panel title="Peek at the top 3 policies">
-            <p>These are the next 3 policies (left to right). Only you can see them.</p>
+          <Overlay title="Peek at the top 3 policies">
+            <p>Next 3 policies, left to right. Only you can see them.</p>
             <Hand cards={me.peek} />
             <button onClick={() => act('end_peek')}>Done</button>
-          </Panel>
+          </Overlay>
         );
       }
       const hint = {
-        investigate: 'Choose a player to investigate their party membership (each player can only be investigated once).',
-        special_election: 'Choose a player to be the next presidential candidate.',
-        execute: 'Choose a player to execute. If they are Hitler, the Liberals win.',
+        investigate: 'Click a player to investigate their party membership.',
+        special_election: 'Click a player to be the next presidential candidate.',
+        execute: 'Click a player to execute. If they are Hitler, the Liberals win.',
       }[power];
       return (
-        <Panel title={`Presidential power: ${POWER_TEXT[power]}`}>
+        <Overlay compact title={POWER_TEXT[power]}>
           <p>{hint}</p>
           {selected && (
             <button className={power === 'execute' ? 'danger' : ''} onClick={() => confirm('use_power')}>
               {POWER_TEXT[power]}: {name(selected)}
             </button>
           )}
-        </Panel>
+        </Overlay>
       );
     }
 
@@ -133,12 +120,83 @@ export default function ActionPanel({ game, selected, clearSelected }: Props) {
   }
 }
 
-function Panel({ title, children }: { title: string; children: React.ReactNode }) {
+/** Full overlay covers the boards; compact sits at the top so the table stays visible. */
+function Overlay({ title, compact, children }: { title: string; compact?: boolean; children: ReactNode }) {
   return (
-    <section className="panel action-panel">
-      <h2>{title}</h2>
-      {children}
-    </section>
+    <div className={`table-overlay ${compact ? 'compact' : ''}`}>
+      <div className="overlay-body">
+        <h2>{title}</h2>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function Status({ children }: { children: ReactNode }) {
+  return <div className="table-status">{children}</div>;
+}
+
+function Vote({ game, president, nominee }: { game: GameView; president: string; nominee: string }) {
+  const { act } = useApp();
+  const me = game.me!;
+  const [reopen, setReopen] = useState(false);
+
+  if (me.myVote !== null && !reopen) {
+    return (
+      <Status>
+        You voted <b>{me.myVote ? 'Ja' : 'Nein'}</b>. Waiting for the others…
+        <button className="link" onClick={() => setReopen(true)}>
+          Change
+        </button>
+      </Status>
+    );
+  }
+  return (
+    <Overlay title="Vote">
+      <p>
+        President <b>{president}</b> + Chancellor <b>{nominee}</b>?
+      </p>
+      <div className="vote-cards">
+        {[true, false].map((ja) => (
+          <button
+            key={String(ja)}
+            className={`vote-card ${me.myVote === ja ? 'chosen' : ''}`}
+            onClick={() => {
+              act('vote', { ja });
+              setReopen(false);
+            }}
+          >
+            <img src={ja ? img.voteYes : img.voteNo} alt={ja ? 'Ja!' : 'Nein'} />
+          </button>
+        ))}
+      </div>
+    </Overlay>
+  );
+}
+
+function GameOver({ game }: { game: GameView }) {
+  const { room, user, send } = useApp();
+  const isHost = room?.hostId === user.id;
+  const art = victory[game.winner ?? 'liberal'];
+  return (
+    <div className={`table-overlay game-over ${game.winner}`}>
+      <div className="overlay-body">
+        <img className="victory-art" src={art.header} alt={game.winner === 'liberal' ? 'Liberals win' : 'Fascists win'} />
+        <p className="win-reason">{game.winReason}</p>
+        <ul className="reveal">
+          {game.players.map((p) => (
+            <li key={p.id} className={p.role === 'liberal' ? 'lib' : 'fas'}>
+              {p.name}: {ROLE_TEXT[p.role!]}
+            </li>
+          ))}
+        </ul>
+        {isHost ? (
+          <button onClick={() => send({ type: 'room.reset' })}>Back to room, play again</button>
+        ) : (
+          <p className="muted">Waiting for the host to return to the room…</p>
+        )}
+      </div>
+    </div>
   );
 }
 
