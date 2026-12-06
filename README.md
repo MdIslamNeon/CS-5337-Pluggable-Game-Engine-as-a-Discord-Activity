@@ -7,6 +7,7 @@ A Secret Hitler game that runs as a Discord Activity. Based on [discord/getting-
 - `assets/imgs/`: game image assets
 - `docs/`: project description and rules (`docs/Secret_Hitler_Rules_CN.md`, which follows the official rules)
 - **Full system guide**: [English](docs/System_Guide_EN.md) · [中文](docs/系统运行说明.md)
+- **Deploying to a CentOS server** (中文): [docs/部署指南_CentOS.md](docs/部署指南_CentOS.md)
 - **Code structure & technical guide** (beginner-friendly): [English](docs/Code_Structure_EN.md) · [中文](docs/代码结构与技术说明.md)
 
 ## Setup
@@ -80,6 +81,8 @@ cd ../server && .venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 3001
 ```
 
 When `client/dist` exists, the backend serves the frontend pages too, so you only run one process.
+
+Step-by-step server setup (CentOS, systemd, Nginx, HTTPS): [docs/部署指南_CentOS.md](docs/部署指南_CentOS.md).
 
 ## Adding a new game
 

@@ -110,14 +110,21 @@ curl http://localhost:3001/api/health      # returns {"ok":true}
 
 ### 4.2 Filling seats with bots
 
-Create a room in the browser, note the room code in the top-right corner (e.g. `KMF35`), then run:
+Bots run inside the server; no extra process is needed:
+
+- In the waiting room, the host can click **+ Add bot** on an empty seat, or **Remove** under a bot.
+- The host can click "Start game" at any time: every empty seat up to the room's player count is **filled with a bot automatically**. For example, a 6-player room with 3 people starts with 3 bots.
+- A real player joining a full room that contains bots takes a bot's seat.
+- Bots only use information their own role is allowed to know. Their think time is set by `BOT_DELAY_SECONDS` (default 1.2 s).
+
+The old external bot script still works for testing over real WebSocket connections. Create a room, note the room code in the top-right corner (e.g. `KMF35`), then run:
 
 ```bash
 cd server
 .venv/bin/python -m scripts.bots KMF35 --count 6
 ```
 
-Options: `--count` number of bots (default 4), `--delay` seconds between moves (default 0.8), `--url` backend address (default `http://127.0.0.1:3001`). Bots join automatically and make random legal moves. The host still has to click "Start game". Requires `ALLOW_DEV_LOGIN=true`.
+Options: `--count` number of bots (default 4), `--delay` seconds between moves (default 0.8), `--url` backend address (default `http://127.0.0.1:3001`). These external bots make random legal moves and require `ALLOW_DEV_LOGIN=true`.
 
 ### 4.3 Running inside Discord
 
@@ -150,6 +157,8 @@ Deployment checklist:
 - [ ] `DISCORD_CLIENT_SECRET` is set and not committed to git (`.env` is in `.gitignore`)
 - [ ] Only **one** backend process is running (don't add `--workers`)
 - [ ] The reverse proxy has WebSocket support turned on
+
+For a full step-by-step setup on a CentOS cloud server (systemd, Nginx, HTTPS certificate, SELinux / firewall), see [部署指南_CentOS.md](部署指南_CentOS.md) (Chinese).
 
 ---
 
@@ -201,7 +210,9 @@ Every message has the form `{"type": string, "data": {...}}`.
 | `lobby.create` | `{name, maxPlayers, gameType?}` | Create a room (`gameType` defaults to `secret_hitler`) |
 | `lobby.join` | `{roomId}` | Join a room |
 | `lobby.leave` | – | Leave the room |
-| `room.start` | – | Start the game (host only) |
+| `room.start` | – | Start the game (host only; empty seats are filled with bots) |
+| `room.addBot` | – | Add a bot (host only, waiting room) |
+| `room.removeBot` | `{botId}` | Remove a bot (host only, waiting room) |
 | `room.reset` | – | Return to the waiting room after a game ends (host only) |
 | `game.action` | `{action, payload}` | Game move, see the table below |
 
