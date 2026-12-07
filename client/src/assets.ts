@@ -78,6 +78,8 @@ export function roleCard(role: Role, variant: number): string {
 }
 
 export function portrait(key: string): string {
+  // Discord users carry a full avatar URL; dev users and bots carry a bundled key.
+  if (key.startsWith('http://') || key.startsWith('https://')) return key;
   return portraits[key] ?? portraits[defaultPortrait];
 }
 

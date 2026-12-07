@@ -15,7 +15,7 @@ from typing import Dict, Optional, Tuple
 import httpx
 
 from ..config import Settings
-from .models import User, portrait_for
+from .models import User, discord_avatar_url, portrait_for
 
 
 class LoginError(Exception):
@@ -102,7 +102,7 @@ class LoginService:
         data = me_resp.json()
         user_id = str(data["id"])
         name = data.get("global_name") or data.get("username") or "Player"
-        user = User(id=user_id, name=name, avatar=portrait_for(user_id))
+        user = User(id=user_id, name=name, avatar=discord_avatar_url(user_id, data.get("avatar")))
         return access_token, self.sessions.create(user), user
 
     def dev_login(self, name: str) -> Tuple[str, User]:
