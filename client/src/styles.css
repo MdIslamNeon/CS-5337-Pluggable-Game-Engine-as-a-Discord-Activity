@@ -604,6 +604,12 @@ select:focus {
   .table-overlay.game-over .overlay-body {
     gap: 0.25rem;
   }
+  .table-overlay .vote-card {
+    width: min(100px, 42%);
+  }
+  .table-overlay .policy-card {
+    width: min(70px, 26%);
+  }
 }
 .seat {
   width: 100%;
@@ -824,14 +830,39 @@ button.policy-card:hover {
   .seat-tags {
     display: none;
   }
-  .boards {
-    flex-direction: row;
-    align-items: center;
-    gap: 0.3rem;
-  }
   .board {
-    flex: 1 1 0;
-    min-width: 0;
+    width: 100%;
+    max-width: 230px;
+    align-self: center;
+  }
+  /* In-game action overlays: tighter so they fit the short screen. */
+  .table-overlay {
+    padding: 0.4rem;
+  }
+  .table-overlay h2 {
+    font-size: 0.9rem;
+    margin: 0;
+  }
+  .table-overlay p {
+    font-size: 0.78rem;
+    margin: 0.15rem 0;
+  }
+  .table-overlay .vote-cards,
+  .table-overlay .hand {
+    gap: 0.5rem;
+    margin: 0.2rem 0;
+  }
+  .table-overlay .vote-card {
+    width: min(96px, 42%);
+  }
+  .table-overlay .policy-card {
+    width: min(62px, 24%);
+  }
+  .table-overlay.compact .overlay-body {
+    padding: 0.45rem 0.7rem;
+  }
+  .table-status {
+    font-size: 0.74rem;
   }
   /* Game-over: cover the screen and stay tight so the button is reachable. */
   .table-overlay.game-over {
