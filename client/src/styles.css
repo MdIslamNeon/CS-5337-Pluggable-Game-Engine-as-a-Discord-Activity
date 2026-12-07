@@ -591,6 +591,19 @@ select:focus {
   .game-side .log ol {
     max-height: 200px;
   }
+  .victory-art {
+    width: min(160px, 50%);
+  }
+  .win-reason {
+    font-size: 0.9rem;
+  }
+  .reveal {
+    gap: 0.1rem 0.6rem;
+    font-size: 0.74rem;
+  }
+  .table-overlay.game-over .overlay-body {
+    gap: 0.25rem;
+  }
 }
 .seat {
   width: 100%;
@@ -811,9 +824,36 @@ button.policy-card:hover {
   .seat-tags {
     display: none;
   }
+  .boards {
+    flex-direction: row;
+    align-items: center;
+    gap: 0.3rem;
+  }
   .board {
-    width: 100%;
-    max-width: 270px;
-    align-self: center;
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  /* Game-over: cover the screen and stay tight so the button is reachable. */
+  .table-overlay.game-over {
+    position: fixed;
+    inset: 0.4rem;
+    z-index: 40;
+  }
+  .table-overlay.game-over .overlay-body {
+    gap: 0.25rem;
+  }
+  .victory-art {
+    width: min(140px, 46%);
+  }
+  .win-reason {
+    font-size: 0.9rem;
+    margin: 0;
+  }
+  .reveal {
+    gap: 0.1rem 0.6rem;
+    font-size: 0.72rem;
+  }
+  .table-overlay.game-over button {
+    padding: 0.4em 0.9em;
   }
 }
