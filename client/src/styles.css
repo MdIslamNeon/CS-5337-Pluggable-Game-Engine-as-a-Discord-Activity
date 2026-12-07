@@ -888,3 +888,28 @@ button.policy-card:hover {
     padding: 0.4em 0.9em;
   }
 }
+
+/* ===================== waiting room (Start game) on phones ===================== */
+@media (max-width: 720px), (orientation: landscape) and (max-height: 520px) {
+  .member-grid {
+    grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+    gap: 0.4rem;
+    margin: 0 0 0.6rem;
+  }
+  .member {
+    gap: 0.2rem;
+    padding: 0.4rem 0.3rem;
+    border-radius: 6px;
+    font-size: 0.82rem;
+  }
+  .member img {
+    width: 40px;
+    height: 40px;
+  }
+  .member.empty {
+    min-height: 68px;
+  }
+  .room-code b {
+    font-size: 1rem;
+  }
+}
