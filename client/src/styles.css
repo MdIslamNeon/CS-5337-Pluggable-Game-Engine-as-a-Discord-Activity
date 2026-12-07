@@ -762,54 +762,58 @@ button.policy-card:hover {
    table (scrollable) instead of pushing it below. */
 @media (orientation: landscape) and (max-height: 520px) {
   .page {
-    padding: 0.5rem;
-    gap: 0.5rem;
+    padding: 0.35rem;
+    gap: 0.35rem;
   }
   .topbar {
     gap: 0.5rem;
   }
   .topbar h1 {
-    font-size: 1rem;
+    font-size: 0.9rem;
+  }
+  .topbar button {
+    padding: 0.3em 0.7em;
   }
   .game-grid {
-    grid-template-columns: 1fr 250px;
+    grid-template-columns: 1fr 240px;
     gap: 0.5rem;
   }
   .game-side {
-    max-height: calc(100vh - 4.5rem);
+    max-height: calc(100vh - 4rem);
     overflow-y: auto;
     gap: 0.5rem;
   }
   .game-side .panel {
-    padding: 0.6rem;
+    padding: 0.55rem;
   }
   .game-side .log ol {
-    max-height: 130px;
+    max-height: 110px;
   }
   .table {
-    gap: 0.5rem;
-    padding: 0.5rem;
+    gap: 0.4rem;
+    padding: 0.35rem;
   }
   .table-side > li {
-    width: 68px;
+    width: 64px;
   }
   .seat {
-    padding: 0.25rem 0.15rem;
+    padding: 0.2rem 0.12rem;
+    gap: 0.12rem;
   }
   .seat-portrait,
   .seat-portrait > img:first-child {
-    width: 32px;
-    height: 32px;
+    width: 26px;
+    height: 26px;
   }
   .seat-name {
-    font-size: 0.66rem;
+    font-size: 0.56rem;
   }
   .seat-tags {
     display: none;
   }
   .board {
     width: 100%;
-    max-width: 320px;
+    max-width: 270px;
     align-self: center;
   }
 }
