@@ -808,7 +808,8 @@ button.policy-card:hover {
     display: none;
   }
   .board {
+    width: 100%;
     max-width: 320px;
-    margin: 0 auto;
+    align-self: center;
   }
 }
