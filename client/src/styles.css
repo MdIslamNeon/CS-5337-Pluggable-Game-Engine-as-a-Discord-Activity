@@ -546,6 +546,13 @@ select:focus {
   width: 100px;
 }
 @media (max-width: 720px) {
+  .page {
+    padding: 0.6rem;
+    gap: 0.7rem;
+  }
+  .topbar h1 {
+    font-size: 1.1rem;
+  }
   .table {
     grid-template-columns: 1fr 1fr;
     grid-template-areas:
@@ -554,6 +561,7 @@ select:focus {
       'center center'
       'bottom bottom';
     padding: 0.6rem;
+    gap: 0.5rem;
   }
   .table-top,
   .table-bottom,
@@ -564,7 +572,24 @@ select:focus {
     justify-content: center;
   }
   .table-side > li {
-    width: 96px;
+    width: 88px;
+  }
+  .seat {
+    padding: 0.3rem 0.2rem;
+  }
+  .seat-portrait,
+  .seat-portrait > img:first-child {
+    width: 34px;
+    height: 34px;
+  }
+  .seat-name {
+    font-size: 0.7rem;
+  }
+  .tag {
+    font-size: 0.6rem;
+  }
+  .game-side .log ol {
+    max-height: 200px;
   }
 }
 .seat {
@@ -729,4 +754,61 @@ button.policy-card:hover {
   flex-wrap: wrap;
   gap: 0.4rem 1rem;
   justify-content: center;
+}
+
+/* ===================== phone landscape ===================== */
+/* A phone held in landscape is very short (~390px tall). Compact the game
+   so the table + action overlay fit, and keep the side panel beside the
+   table (scrollable) instead of pushing it below. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .page {
+    padding: 0.5rem;
+    gap: 0.5rem;
+  }
+  .topbar {
+    gap: 0.5rem;
+  }
+  .topbar h1 {
+    font-size: 1rem;
+  }
+  .game-grid {
+    grid-template-columns: 1fr 250px;
+    gap: 0.5rem;
+  }
+  .game-side {
+    max-height: calc(100vh - 4.5rem);
+    overflow-y: auto;
+    gap: 0.5rem;
+  }
+  .game-side .panel {
+    padding: 0.6rem;
+  }
+  .game-side .log ol {
+    max-height: 130px;
+  }
+  .table {
+    gap: 0.5rem;
+    padding: 0.5rem;
+  }
+  .table-side > li {
+    width: 68px;
+  }
+  .seat {
+    padding: 0.25rem 0.15rem;
+  }
+  .seat-portrait,
+  .seat-portrait > img:first-child {
+    width: 32px;
+    height: 32px;
+  }
+  .seat-name {
+    font-size: 0.66rem;
+  }
+  .seat-tags {
+    display: none;
+  }
+  .board {
+    max-width: 320px;
+    margin: 0 auto;
+  }
 }
