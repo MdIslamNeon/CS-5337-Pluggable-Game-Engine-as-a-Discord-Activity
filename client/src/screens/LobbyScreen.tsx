@@ -1,14 +1,31 @@
 import { useState } from 'react';
 import { portrait } from '../assets';
 import { useApp } from '../store';
+import appIcon from '@assets/branding/secret-hitler-icon.png';
+import type { RoomSummary } from '../types';
 
 const STATUS_TEXT = { waiting: 'Waiting', playing: 'In game', finished: 'Finished' } as const;
+
+function isFull(r: RoomSummary) {
+  return r.status === 'waiting' && r.playerCount - r.botCount >= r.maxPlayers;
+}
+
+const ROLE_TABLE: Record<number, { liberals: number; fascists: number }> = {
+  5: { liberals: 3, fascists: 1 },
+  6: { liberals: 4, fascists: 1 },
+  7: { liberals: 4, fascists: 2 },
+  8: { liberals: 5, fascists: 2 },
+  9: { liberals: 5, fascists: 3 },
+  10: { liberals: 6, fascists: 3 },
+};
 
 export default function LobbyScreen() {
   const { user, rooms, send, logout } = useApp();
   const [name, setName] = useState('');
   const [maxPlayers, setMaxPlayers] = useState(10);
   const [code, setCode] = useState('');
+
+  const roles = ROLE_TABLE[maxPlayers];
 
   const create = (e: React.FormEvent) => {
     e.preventDefault();
@@ -22,7 +39,13 @@ export default function LobbyScreen() {
   return (
     <div className="page">
       <header className="topbar">
-        <h1>Secret Hitler · Lobby</h1>
+        <div className="brand">
+          <img className="brand-icon" src={appIcon} alt="" />
+          <div>
+            <h1 className="brand-title">Secret Hitler</h1>
+            <div className="brand-sub">Game Lobby</div>
+          </div>
+        </div>
         <div className="me-chip">
           <img src={portrait(user.avatar)} alt="" />
           <span>{user.name}</span>
@@ -49,6 +72,11 @@ export default function LobbyScreen() {
                 ))}
               </select>
             </label>
+            <p className="role-hint">
+              <span className="lib">{roles.liberals} Liberals</span>,{' '}
+              <span className="fas">{roles.fascists} Fascists</span>,{' '}
+              <span className="fas">1 Hitler</span>
+            </p>
             <button type="submit">Create</button>
           </form>
 
@@ -79,13 +107,20 @@ export default function LobbyScreen() {
             {rooms.map((r) => (
               <li key={r.id} className="room-item">
                 <div>
-                  <div className="room-name">{r.name}</div>
-                  <div className="muted">
-                    #{r.id} · {r.playerCount}/{r.maxPlayers} players · {STATUS_TEXT[r.status]}
+                                    <div className="room-name">
+                    {r.name}
+                    {/* NEW: coloured status badge; the colour comes from the CSS class */}
+                    <span className={`status-badge status-${isFull(r) ? 'full' : r.status}`}>
+                      {isFull(r) ? 'Full' : STATUS_TEXT[r.status]}
+                    </span>
+                  </div>
+                  <div className="room-meta">
+                    <span>Room code: {r.id}</span>
+                    <span>Players: {r.playerCount}/{r.maxPlayers}</span>
                   </div>
                 </div>
                 <button
-                  disabled={r.status === 'waiting' && r.playerCount - r.botCount >= r.maxPlayers}
+                  disabled={isFull(r)}
                   onClick={() => send({ type: 'lobby.join', data: { roomId: r.id } })}
                 >
                   {r.status === 'waiting' ? 'Join' : 'Watch'}

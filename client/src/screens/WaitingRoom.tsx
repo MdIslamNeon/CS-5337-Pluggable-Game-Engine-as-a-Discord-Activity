@@ -1,5 +1,6 @@
 import { portrait } from '../assets';
 import { useApp } from '../store';
+import appIcon from '@assets/branding/secret-hitler-icon.png';
 
 export default function WaitingRoom() {
   const { user, room, send } = useApp();
@@ -20,7 +21,13 @@ export default function WaitingRoom() {
   return (
     <div className="page">
       <header className="topbar">
-        <h1>{room.name}</h1>
+        <div className="brand">
+          <img className="brand-icon" src={appIcon} alt="" />
+          <div>
+            <h1 className="brand-title">{room.name}</h1>
+            <div className="brand-sub">Waiting Room</div>
+          </div>
+        </div>
         <div className="row">
           <span className="room-code" title="Share this code with your friends">
             Room code <b>{room.id}</b>
