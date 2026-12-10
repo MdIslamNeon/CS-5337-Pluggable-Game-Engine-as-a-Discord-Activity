@@ -72,19 +72,18 @@ export default function Boards({ game }: { game: GameView }) {
   );
 }
 
-/** Deck / discard counts and election tracker, shown next to the local player's seat. */
+/** Draw and discard piles with their card counts, shown under the player bar. */
 export function BoardInfo({ game }: { game: GameView }) {
   return (
-    <div className="board-info">
-      <div className="pile" title="Draw pile">
+    <div className="deck-info">
+      <div className="deck draw" title="Draw pile">
         <img src={img.boardDraw} alt="Draw pile" />
-        <span>Draw {game.deckCount}</span>
+        <span aria-label={`${game.deckCount} cards`}>{game.deckCount}</span>
       </div>
-      <div className="pile" title="Discard pile">
+      <div className="deck discard" title="Discard pile">
         <img src={img.boardDiscard} alt="Discard pile" />
-        <span>Discard {game.discardCount}</span>
+        <span aria-label={`${game.discardCount} cards`}>{game.discardCount}</span>
       </div>
-      <div className="pile-tracker">Election tracker {game.electionTracker}/3</div>
       {game.vetoUnlocked && <div className="tag">Veto unlocked</div>}
       {game.pendingPower && <div className="tag">Power: {POWER_TEXT[game.pendingPower]}</div>}
     </div>

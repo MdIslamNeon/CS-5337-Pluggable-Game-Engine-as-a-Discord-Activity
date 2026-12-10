@@ -936,3 +936,157 @@ button.policy-card:hover {
     font-size: 1rem;
   }
 }
+
+/* ===================== player bar on the left ===================== */
+.page.game {
+  max-width: none;
+}
+.game-grid {
+  grid-template-columns: minmax(0, 1fr) 220px;
+}
+.table.table-barred {
+  --marker: clamp(20px, 4.2dvh, 44px);
+  grid-template-columns: 14rem minmax(0, 1fr);
+  grid-template-areas: 'bar center';
+}
+.table-bar {
+  grid-area: bar;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.table-bar > li:not(.bar-info) {
+  position: relative;
+  width: 9rem;
+  margin-bottom: calc(var(--marker) * 0.65 + 4px);
+}
+.table-bar .seat {
+  flex-direction: row;
+  gap: 0.5rem;
+  padding: 0.2rem 0.4rem;
+  text-align: left;
+}
+.table-bar .seat-portrait,
+.table-bar .seat-portrait > img:first-child {
+  flex: none;
+  width: 32px;
+  height: 32px;
+}
+.seat-info {
+  min-width: 0;
+}
+.table-bar .seat-tags {
+  justify-content: flex-start;
+  min-height: 0;
+}
+.table-bar .seat-vote {
+  height: var(--marker);
+  object-fit: contain;
+}
+.table-bar .seat-vote[alt='Thinking'] {
+  left: auto;
+  right: 3px;
+  height: auto;
+  width: 22px;
+}
+.table-bar .seat.president {
+  border-color: #f2c14e;
+  box-shadow: 0 0 0 3px #f2c14e, 0 0 14px #f2c14e99;
+}
+.president-label {
+  position: absolute;
+  left: calc(100% + 8px);
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 0.15rem 0.45rem;
+  border-radius: 999px;
+  background: #f2c14e;
+  color: #232020;
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.table-barred .boards {
+  width: min(100%, calc((100dvh - 9rem) * 1.42));
+  min-width: min(100%, 320px);
+  margin: 0 auto;
+}
+.table-barred .board {
+  width: 100%;
+  max-width: none;
+}
+@media (max-width: 960px) {
+  .game-grid {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 720px) {
+  .table.table-barred {
+    grid-template-columns: 6.5rem minmax(0, 1fr);
+  }
+  .table-bar > li:not(.bar-info) {
+    width: 100%;
+  }
+  .president-label {
+    left: auto;
+    right: -4px;
+    top: -4px;
+    transform: none;
+    font-size: 0.55rem;
+  }
+}
+
+/* ===================== draw / discard piles ===================== */
+.deck-info {
+  --draw-ink: #6ecbaa;    /* sampled from board-draw.png */
+  --discard-ink: #2a2a2a; /* sampled from board-discard.png */
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.4rem;
+  margin-top: 0.5rem;
+}
+.deck {
+  position: relative;
+  container-type: inline-size;
+}
+.deck img {
+  display: block;
+  width: 100%;
+}
+.deck span {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 62%; /* blank paper below the "PILE" lettering */
+  transform: translateY(-50%);
+  text-align: center;
+  line-height: 1;
+  font-size: 28cqw;
+  font-weight: 800;
+  color: var(--draw-ink);
+}
+.deck.discard span {
+  color: var(--discard-ink);
+}
+.deck-info .tag {
+  grid-column: 1 / -1;
+}
+@media (max-width: 720px), (orientation: landscape) and (max-height: 520px) {
+  .deck-info {
+    gap: 0.2rem;
+  }
+}
+
+/* ===================== collapsible game log ===================== */
+.log-toggle {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}

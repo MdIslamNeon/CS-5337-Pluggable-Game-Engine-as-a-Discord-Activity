@@ -26,7 +26,7 @@ function selectableIds(game: GameView): Set<string> {
 export default function GameScreen() {
   const { room, game, send } = useApp();
   const [selected, setSelected] = useState<string | null>(null);
-  const [showRole, setShowRole] = useState(false);
+  const [showRole, setShowRole] = useState(true);
 
   useEffect(() => setSelected(null), [game?.phase, game?.presidentId, game?.pendingPower]);
   const selectable = useMemo(() => (game ? selectableIds(game) : new Set<string>()), [game]);
@@ -120,19 +120,24 @@ function KnownTeam({ game }: { game: GameView }) {
 
 function GameLog({ game }: { game: GameView }) {
   const ref = useRef<HTMLOListElement>(null);
+  const [open, setOpen] = useState(false);
   useEffect(() => {
     ref.current?.scrollTo({ top: ref.current.scrollHeight });
-  }, [game.log.length]);
+  }, [game.log.length, open]);
   return (
     <section className="panel log">
-      <h2>Game log</h2>
-      <ol ref={ref}>
-        {game.log.map((e) => (
-          <li key={e.id} className={`log-${e.type}`}>
-            {e.text}
-          </li>
-        ))}
-      </ol>
+      <button type="button" className="log-toggle" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+        Game log <span aria-hidden="true">{open ? '▾' : '▸'}</span>
+      </button>
+      {open && (
+        <ol ref={ref}>
+          {game.log.map((e) => (
+            <li key={e.id} className={`log-${e.type}`}>
+              {e.text}
+            </li>
+          ))}
+        </ol>
+      )}
     </section>
   );
 }
