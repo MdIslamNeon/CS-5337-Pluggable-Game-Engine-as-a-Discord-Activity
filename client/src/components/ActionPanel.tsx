@@ -3,6 +3,7 @@ import { img, policyCard, victory } from '../assets';
 import { useApp } from '../store';
 import type { GameView, Policy } from '../types';
 import { POWER_TEXT } from './Boards';
+import './ActionPanel.css';
 
 const ROLE_TEXT = { liberal: 'Liberal', fascist: 'Fascist', hitler: 'Hitler' } as const;
 
@@ -39,8 +40,9 @@ export default function ActionPanel({ game, selected, clearSelected }: Props) {
     case 'nomination':
       if (!isPresident) return <Status>Waiting for President {president} to nominate a Chancellor…</Status>;
       return (
-        <Overlay compact title="Nominate a Chancellor">
-          <p>Click a highlighted player at the table.</p>
+        <Overlay compact president title="Nominate a Chancellor">
+          <TrackerWarning game={game} />
+          <Hint>Click a highlighted player to nominate them. Everyone then votes on your pick.</Hint>
           {selected && <button onClick={() => confirm('nominate')}>Nominate {name(selected)}</button>}
         </Overlay>
       );
@@ -51,8 +53,8 @@ export default function ActionPanel({ game, selected, clearSelected }: Props) {
     case 'president_discard':
       if (!isPresident) return <Status>President {president} is looking at 3 policies…</Status>;
       return (
-        <Overlay title="President: discard one policy">
-          <p>The other two go to Chancellor {name(game.chancellorId)}.</p>
+        <Overlay president title="Discard one policy">
+          <Hint>Discard in secret. The other two go to Chancellor {name(game.chancellorId)}.</Hint>
           <Hand cards={me.hand} onPick={(index) => act('discard', { index })} />
         </Overlay>
       );
@@ -61,7 +63,7 @@ export default function ActionPanel({ game, selected, clearSelected }: Props) {
       if (!isChancellor) return <Status>Chancellor {name(game.chancellorId)} is choosing a policy…</Status>;
       return (
         <Overlay title="Chancellor: discard one policy">
-          <p>The other one will be enacted.</p>
+          <Hint>Discard in secret. The other one is enacted.</Hint>
           <Hand cards={me.hand} onPick={(index) => act('discard', { index })} />
           {game.vetoUnlocked && !game.vetoRejected && (
             <button className="secondary" onClick={() => act('propose_veto')}>
@@ -75,8 +77,8 @@ export default function ActionPanel({ game, selected, clearSelected }: Props) {
     case 'veto_response':
       if (!isPresident) return <Status>The Chancellor proposed a veto. Waiting for President {president}…</Status>;
       return (
-        <Overlay title="The Chancellor proposes a veto">
-          <p>If you agree, both policies are discarded and the election tracker moves up by 1.</p>
+        <Overlay president title="The Chancellor proposes a veto">
+          <Hint>Accept to discard both policies. The election tracker moves up by 1.</Hint>
           <div className="row center">
             <button onClick={() => act('veto_response', { accept: true })}>Accept veto</button>
             <button className="secondary" onClick={() => act('veto_response', { accept: false })}>
@@ -91,21 +93,21 @@ export default function ActionPanel({ game, selected, clearSelected }: Props) {
       if (!isPresident) return <Status>President {president} is using: {POWER_TEXT[power]}…</Status>;
       if (power === 'peek') {
         return (
-          <Overlay title="Peek at the top 3 policies">
-            <p>Next 3 policies, left to right. Only you can see them.</p>
+          <Overlay president title="Peek at the top 3 policies">
+            <Hint>Next 3 policies, left to right. Only you see them, and you may lie.</Hint>
             <Hand cards={me.peek} />
             <button onClick={() => act('end_peek')}>Done</button>
           </Overlay>
         );
       }
       const hint = {
-        investigate: 'Click a player to investigate their party membership.',
-        special_election: 'Click a player to be the next presidential candidate.',
+        investigate: 'Click a player to secretly see their party. You may lie about it.',
+        special_election: 'Click a player to be the next President candidate.',
         execute: 'Click a player to execute. If they are Hitler, the Liberals win.',
       }[power];
       return (
-        <Overlay compact title={POWER_TEXT[power]}>
-          <p>{hint}</p>
+        <Overlay compact president title={POWER_TEXT[power]}>
+          <Hint>{hint}</Hint>
           {selected && (
             <button className={power === 'execute' ? 'danger' : ''} onClick={() => confirm('use_power')}>
               {POWER_TEXT[power]}: {name(selected)}
@@ -121,15 +123,35 @@ export default function ActionPanel({ game, selected, clearSelected }: Props) {
 }
 
 /** Full overlay covers the boards; compact sits at the top so the table stays visible. */
-function Overlay({ title, compact, children }: { title: string; compact?: boolean; children: ReactNode }) {
+function Overlay({
+  title,
+  compact,
+  president,
+  children,
+}: {
+  title: string;
+  compact?: boolean;
+  president?: boolean;
+  children: ReactNode;
+}) {
   return (
     <div className={`table-overlay ${compact ? 'compact' : ''}`}>
       <div className="overlay-body">
+        {president && <p className="president-banner">You Are The President</p>}
         <h2>{title}</h2>
         {children}
       </div>
     </div>
   );
+}
+
+function Hint({ children }: { children: ReactNode }) {
+  return <p className="game-hint">Hint: {children}</p>;
+}
+
+function TrackerWarning({ game }: { game: GameView }) {
+  if (game.electionTracker !== 2) return null;
+  return <p className="tracker-warning">One more failed government enacts the top policy!</p>;
 }
 
 function Status({ children }: { children: ReactNode }) {
@@ -153,6 +175,8 @@ function Vote({ game, president, nominee }: { game: GameView; president: string;
   }
   return (
     <Overlay title="Vote">
+      <TrackerWarning game={game} />
+      {game.nomineeId === me.id && <Hint>You’re the nominee. Win them over, then vote.</Hint>}
       <p>
         President <b>{president}</b> + Chancellor <b>{nominee}</b>?
       </p>

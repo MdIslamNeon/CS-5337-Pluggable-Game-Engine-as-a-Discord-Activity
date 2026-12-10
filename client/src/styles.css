@@ -686,11 +686,34 @@ select:focus {
   gap: 0.2rem;
   min-height: 1.2rem;
 }
+/* Ja / Nein markers hang off the bottom edge of each seat. */
 .seat-vote {
   position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translate(-50%, -35%);
+  width: 115%;
+  max-width: none;
+  z-index: 3;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 3px #000a);
+}
+/* The "..." thinking icon stays small in the corner. */
+.seat-vote[alt='Thinking'] {
   top: 3px;
   left: 3px;
+  transform: none;
   width: 32px;
+  filter: none;
+}
+/* Room under every seat, so a marker doesn't cover the one below. */
+.table-side > li:not(.table-info) {
+  margin-bottom: 2.5rem;
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .table-side > li:not(.table-info) {
+    margin-bottom: 1.5rem;
+  }
 }
 
 .vote-cards,

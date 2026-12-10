@@ -1,0 +1,5 @@
+.president-banner { margin: 0 0 0.25rem; font-size: 2rem; font-weight: 800; line-height: 1.15; }
+.game-hint { font-style: italic; opacity: 0.8; }
+.tracker-warning { padding: 0.4rem 0.75rem; border-radius: 6px; background: #b3402a; color: #fff; font-weight: 700; animation: tracker-flash 1s ease-in-out infinite; }
+@keyframes tracker-flash { 50% { opacity: 0.45; } }
+@media (prefers-reduced-motion: reduce) { .tracker-warning { animation: none; } }

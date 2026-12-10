@@ -22,10 +22,7 @@
 .briefing .briefing-team { list-style: none; padding: 0; }
 .briefing-team li { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.25rem; }
 .briefing-team img { width: 2rem; height: 2rem; border-radius: 50%; object-fit: cover; }
-.briefing details { margin-top: 1rem; }
-.briefing summary { cursor: pointer; font-weight: 600; }
-.briefing form button,
-.briefing-open {
+.briefing form button {
   border: 0;
   border-radius: 6px;
   background: #2b2118;
@@ -35,4 +32,3 @@
   cursor: pointer;
 }
 .briefing form button { width: 100%; margin-top: 1rem; }
-.briefing-open { position: fixed; left: 0.75rem; bottom: 0.75rem; z-index: 5; }
