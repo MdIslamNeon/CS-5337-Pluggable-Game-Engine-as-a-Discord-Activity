@@ -6,6 +6,7 @@ import LoginScreen from './screens/LoginScreen';
 import LobbyScreen from './screens/LobbyScreen';
 import WaitingRoom from './screens/WaitingRoom';
 import GameScreen from './screens/GameScreen';
+import RoleBriefing from './components/RoleBriefing';
 
 export default function App() {
   const [session, setSession] = useState<Session | null>(null);
@@ -91,7 +92,13 @@ function Connected({ session, onLogout }: { session: Session; onLogout: () => vo
   let screen;
   if (!state.room) screen = <LobbyScreen />;
   else if (!state.game) screen = <WaitingRoom />;
-  else screen = <GameScreen />;
+  else
+    screen = (
+      <>
+        <GameScreen />
+        <RoleBriefing />
+      </>
+    );
 
   return (
     <AppContext.Provider value={value}>
