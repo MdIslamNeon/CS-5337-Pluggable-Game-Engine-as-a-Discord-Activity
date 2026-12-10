@@ -244,8 +244,9 @@ select:focus {
   }
 }
 .code-input {
-  width: 8em;
-  letter-spacing: 0.2em;
+  flex: 1;
+  min-width: 10em;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
 }
 .room-list {
@@ -911,5 +912,79 @@ button.policy-card:hover {
   }
   .room-code b {
     font-size: 1rem;
+  }
+}
+
+.room-meta {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 1.2rem;
+  color: var(--muted);
+}
+.room-meta span {
+  white-space: nowrap;
+}
+
+.role-hint {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.status-badge {
+  display: inline-block;
+  margin-left: 0.5rem;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  vertical-align: middle;
+}
+.status-waiting {
+  background: #2f5d3a;
+  color: #b7f0c4;
+}
+.status-playing {
+  background: #6b4a1e;
+  color: #ffd79a;
+}
+.status-finished,
+.status-full {
+  background: var(--line);
+  color: var(--muted);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-width: 0;
+  max-width: 100%;
+}
+.brand > div {
+  min-width: 0; 
+}
+
+.brand-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+}
+.brand-title {
+  white-space: nowrap; 
+  overflow: hidden;
+  text-overflow: ellipsis; 
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--accent-2);
+}
+.brand-sub {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+@media (max-width: 480px) {
+  .brand-icon {
+    width: 34px;
+    height: 34px;
   }
 }
